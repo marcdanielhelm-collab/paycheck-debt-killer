@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MDHWeb | Paycheck Debt Simulator</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
+      --green: #059669;
+      --green-dark: #065f46;
+      --green-bg: #f0fdf4;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 32px 18px 64px; }
+    .header {
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 12px; flex-wrap: wrap; margin-bottom: 24px;
+    }
+    .pill {
+      display: inline-block; padding: 4px 10px; border-radius: 999px;
+      background: var(--green-bg); color: var(--green-dark);
+      border: 1px solid #bbf7d0; font-size: 12px; font-weight: 700;
+    }
+    h1 { margin: 8px 0 6px; font-size: 32px; }
+    .sub { margin: 0; color: var(--muted); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 18px; margin-bottom: 20px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 20px; }
+    label { display: block; font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+    input, select {
+      width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1;
+      border-radius: 10px; font-size: 15px; margin-bottom: 12px; background: #fff;
+    }
+    .kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .kpi { background: #f8fafc; border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+    .kpi.highlight { background: var(--green-bg); border-color: #86efac; }
+    .kpi-label { font-size: 12px; color: var(--muted); }
+    .kpi-val { font-size: 22px; font-weight: 800; margin-top: 4px; }
+    .kpi.highlight .kpi-val { color: var(--green-dark); }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid var(--border); text-align: left; }
+    .pro-box {
+      margin-top: 20px; background: var(--green-bg); border: 1px solid #86efac;
+      border-radius: 16px; padding: 22px; display: flex; justify-content: space-between;
+      align-items: center; gap: 16px; flex-wrap: wrap;
+    }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      padding: 12px 20px; border-radius: 10px; background: var(--green);
+      color: #fff; font-weight: 700; text-decoration: none; border: 0; cursor: pointer;
+    }
+    .btn:hover { background: var(--green-dark); }
+    .btn-ghost { background: transparent; color: var(--muted); border: 1px solid var(--border); padding: 8px 12px; font-size: 12px; }
+    .premium-surface { display: none; margin-top: 22px; }
+    body.is-pro .free-simulator { display: none; }
+    body.is-pro .pro-box { display: none; }
+    body.is-pro .premium-surface { display: block; }
+    .card-row { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr auto; gap: 8px; align-items: center; margin-bottom: 8px; }
+    @media (max-width: 720px) { .card-row { grid-template-columns: 1fr 1fr; } }
+    .notice {
+      margin-top: 10px; padding: 10px 14px; border-radius: 10px;
+      background: #fef3c7; color: #92400e; font-size: 13px; display: none;
+    }
+    .footer { margin-top: 28px; font-size: 12px; color: var(--muted); }
+    .footer a { color: inherit; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="header">
+      <div>
+        <span id="modePill" class="pill">Free Debt Simulator</span>
+        <h1>Paycheck Debt Killer</h1>
+        <p class="sub">Calculate how extra payments per bi-weekly paycheck (26/yr) speed up your payoff timeline.</p>
+      </div>
+      <div id="proControls" style="display:none; gap:8px; align-items:center;">
+        <span class="pill">Pro Verified</span>
+        <button id="lockProBtn" class="btn btn-ghost" type="button">Sign Out Pro</button>
+      </div>
+    </div>
+
+    <div class="free-simulator">
+      <div class="grid">
+        <div class="card">
+          <label for="balance">Debt Balance ($)</label>
+          <input id="balance" type="number" min="100" step="100" value="18000" />
+          <label for="apr">Interest Rate (APR %)</label>
+          <input id="apr" type="number" min="0" max="60" step="0.1" value="22" />
+          <label for="monthly">Monthly Payment ($/mo)</label>
+          <input id="monthly" type="number" min="25" step="10" value="450" />
+          <label for="extraPaycheck">Extra per Paycheck (+$)</label>
+          <input id="extraPaycheck" type="number" min="0" step="10" value="120" />
+        </div>
+        <div class="card">
+          <div class="kpis">
+            <div class="kpi highlight"><div class="kpi-label">Interest Saved</div><div id="interestSaved" class="kpi-val">$0</div></div>
+            <div class="kpi"><div class="kpi-label">Standard Interest</div><div id="stdInterest" class="kpi-val">$0</div></div>
+            <div class="kpi"><div class="kpi-label">Standard Path</div><div id="stdMonths" class="kpi-val">0 months</div></div>
+            <div class="kpi highlight"><div class="kpi-label">Boosted Path</div><div id="boostMonths" class="kpi-val">0 months</div></div>
+          </div>
+          <p id="payoffSummary" class="sub" style="margin-top:14px;"></p>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 style="margin:0 0 12px;font-size:18px;">Yearly Breakdown – Boosted Plan</h2>
+        <table>
+          <thead><tr><th>Year</th><th>Ending Balance</th><th>Interest Paid</th></tr></thead>
+          <tbody id="breakdownBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="pro-box">
+      <div>
+        <div class="pill" style="margin-bottom:8px;">Unlock Pro Access ($14)</div>
+        <h2 style="margin:0 0 6px;font-size:22px;">Unlock the Full Tracker</h2>
+        <p class="sub">Manage multiple cards, compare Snowball vs. Avalanche payoff curves, and track all 26 paychecks.</p>
+      </div>
+      <a id="upgradeBtn" class="btn" href="https://buy.stripe.com/14AeVfaTQdnPcZidcY3ZK00" target="_blank" rel="noopener noreferrer">
+        Unlock Pro Access ($14) &rarr;
+      </a>
+    </div>
+    <div id="verifyNotice" class="notice"></div>
+
+    <section id="premiumSurface" class="premium-surface" aria-label="Pro Tracker Dashboard">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+          <div>
+            <span class="pill">Pro Tracker Dashboard</span>
+            <h2 style="margin:8px 0 4px;">Multi-Card Payoff &amp; 26-Paycheck Simulator</h2>
+          </div>
+          <div style="min-width:240px;">
+            <label for="strategy">Strategy</label>
+            <select id="strategy" style="margin-bottom:0;">
+              <option value="avalanche">Avalanche (Highest APR first)</option>
+              <option value="snowball">Snowball (Lowest balance first)</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="cardsList" style="margin-top:16px;"></div>
+        <button id="addCardBtn" class="btn btn-ghost" type="button">+ Add Card</button>
+
+        <label for="proExtraPaycheck" style="margin-top:14px;">Extra per Bi-Weekly Paycheck (+$ &middot; 26/yr)</label>
+        <input id="proExtraPaycheck" type="number" min="0" step="10" value="150" />
+
+        <div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr));">
+          <div class="kpi highlight"><div class="kpi-label">Total Debt</div><div id="proTotalDebt" class="kpi-val">$0</div></div>
+          <div class="kpi"><div class="kpi-label">Payoff Time</div><div id="proMonths" class="kpi-val">0 mos</div></div>
+          <div class="kpi highlight"><div class="kpi-label">Total Interest</div><div id="proInterest" class="kpi-val">$0</div></div>
+          <div class="kpi"><div class="kpi-label">Priority Order</div><div id="proOrder" class="kpi-val" style="font-size:15px;">&ndash;</div></div>
+        </div>
+      </div>
+    </section>
+
+    <div class="footer">
+      Educational simulation only. Based on 26 bi-weekly paychecks per year.
+      <a href="https://legaliment.com" target="_blank" rel="noopener noreferrer">Contact, Support, Legal Notice &amp; Privacy Policy</a>
+    </div>
+  </div>
+
+  <script>
+    const STRIPE_URL = "https://buy.stripe.com/14AeVfaTQdnPcZidcY3ZK00";
+    const TOKEN_KEY = "mdh_pro_token";
+    const CARDS_KEY = "mdh_pro_cards_v1";
+
+    const fmtUSD = (n) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(Math.max(0, n));
+
+    function showNotice(msg) {
+      const el = document.getElementById("verifyNotice");
+      el.textContent = msg;
+      el.style.display = msg ? "block" : "none";
+    }
+
+    function setProMode(active) {
+      document.body.classList.toggle("is-pro", active);
+      document.getElementById("modePill").textContent = active ? "Pro Tracker" : "Free Debt Simulator";
+      document.getElementById("proControls").style.display = active ? "flex" : "none";
+      if (active) {
+        showNotice("");
+        renderPro();
+      }
+    }
+
+    async function verifyProSession() {
+      const params = new URLSearchParams(window.location.search);
+      const sessionId = params.get("session_id");
+      const savedToken = localStorage.getItem(TOKEN_KEY);
+
+      if (sessionId) {
+        try {
+          const res = await fetch(`/.netlify/functions/verify-pro?session_id=${encodeURIComponent(sessionId)}`);
+          if (res.ok) {
+            const data = await res.json();
+            if (data.paid && data.token) {
+              localStorage.setItem(TOKEN_KEY, data.token);
+              params.delete("session_id");
+              window.history.replaceState({}, "", window.location.pathname + (params.toString() ? "?" + params.toString() : ""));
+              setProMode(true);
+              return;
+            }
+          }
+          showNotice("Payment could not be verified yet. Please contact support at legaliment.com if you were charged.");
+        } catch (_) {
+          showNotice("Unable to reach payment verification service. Please refresh or contact legaliment.com.");
+        }
+      }
+
+      if (savedToken) {
+        try {
+          const res = await fetch("/.netlify/functions/verify-pro", {
+            headers: { Authorization: `Bearer ${savedToken}` }
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (data.paid) {
+              setProMode(true);
+              return;
+            }
+          }
+        } catch (_) {}
+      }
+
+      setProMode(false);
+    }
+
+    document.getElementById("upgradeBtn").href = STRIPE_URL;
+    document.getElementById("lockProBtn").addEventListener("click", () => {
+      localStorage.removeItem(TOKEN_KEY);
+      setProMode(false);
+    });
+
+    function simulateSingle(balance, apr, monthlyPayment, extraMonthlyFromBiweekly, trackYearly = false) {
+      const r = apr / 100 / 12;
+      let bal = balance, months = 0, totalInterest = 0, yearInterest = 0;
+      const yearly = [];
+      while (bal > 0.01 && months < 600) {
+        months++;
+        const interest = bal * r;
+        const principal = monthlyPayment + extraMonthlyFromBiweekly - interest;
+        if (principal <= 0) return { months: 600, totalInterest: Infinity, yearly };
+        const applied = Math.min(bal, principal);
+        bal -= applied;
+        totalInterest += interest;
+        yearInterest += interest;
+        if (trackYearly && (months % 12 === 0 || bal <= 0.01)) {
+          yearly.push({ year: Math.ceil(months / 12), balance: bal, interest: yearInterest });
+          yearInterest = 0;
+        }
+      }
+      return { months, totalInterest, yearly };
+    }
+
+    function renderFree() {
+      const balance = Math.max(0, Number(document.getElementById("balance").value) || 0);
+      const apr = Math.max(0, Number(document.getElementById("apr").value) || 0);
+      const monthly = Math.max(0, Number(document.getElementById("monthly").value) || 0);
+      const extraPaycheck = Math.max(0, Number(document.getElementById("extraPaycheck").value) || 0);
+      const extraMonthly = (extraPaycheck * 26) / 12;
+
+      const std = simulateSingle(balance, apr, monthly, 0, false);
+      const boosted = simulateSingle(balance, apr, monthly, extraMonthly, true);
+      const saved = Number.isFinite(std.totalInterest) && Number.isFinite(boosted.totalInterest)
+        ? Math.max(0, std.totalInterest - boosted.totalInterest) : 0;
+
+      document.getElementById("stdInterest").textContent = Number.isFinite(std.totalInterest) ? fmtUSD(std.totalInterest) : "N/A";
+      document.getElementById("interestSaved").textContent = fmtUSD(saved);
+      document.getElementById("stdMonths").textContent = `${std.months} months`;
+      document.getElementById("boostMonths").textContent = `${boosted.months} months`;
+      const diff = Math.max(0, std.months - boosted.months);
+      document.getElementById("payoffSummary").textContent =
+        `Estimated finish: ${Math.floor(diff / 12)} yrs, ${diff % 12} mos faster with +$${extraPaycheck} per bi-weekly paycheck.`;
+
+      const tbody = document.getElementById("breakdownBody");
+      tbody.replaceChildren(...boosted.yearly.map((r) => {
+        const tr = document.createElement("tr");
+        [ `Year ${r.year}`, fmtUSD(r.balance), fmtUSD(r.interest) ].forEach((text) => {
+          const td = document.createElement("td");
+          td.textContent = text;
+          tr.appendChild(td);
+        });
+        return tr;
+      }));
+    }
+
+    let cards = (() => {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(CARDS_KEY) || "null");
+        if (Array.isArray(parsed) && parsed.length) return parsed;
+      } catch (_) {}
+      return [
+        { name: "Card A", balance: 6500, apr: 24.9, min: 160 },
+        { name: "Card B", balance: 11500, apr: 19.9, min: 290 }
+      ];
+    })();
+
+    function saveCards() {
+      localStorage.setItem(CARDS_KEY, JSON.stringify(cards));
+    }
+
+    function simulateMultiCard(rawCards, strategy, extraMonthlyBoost) {
+      const state = rawCards.map((c) => ({
+        name: String(c.name || "Card"),
+        balance: Math.max(0, Number(c.balance) || 0),
+        apr: Math.max(0, Number(c.apr) || 0),
+        min: Math.max(0, Number(c.min) || 0)
+      }));
+      let months = 0, totalInterest = 0;
+      while (state.some((c) => c.balance > 0.01) && months < 600) {
+        months++;
+        let freed = extraMonthlyBoost;
+        for (const c of state) {
+          if (c.balance <= 0.01) continue;
+          const interest = c.balance * (c.apr / 100 / 12);
+          c.balance += interest;
+          totalInterest += interest;
+          const pay = Math.min(c.balance, c.min);
+          c.balance -= pay;
+          if (c.balance <= 0.01) freed += Math.max(0, c.min - pay);
+        }
+        const targets = state.filter((c) => c.balance > 0.01).sort((a, b) =>
+          strategy === "avalanche" ? b.apr - a.apr : a.balance - b.balance
+        );
+        for (const t of targets) {
+          if (freed <= 0) break;
+          const extra = Math.min(t.balance, freed);
+          t.balance -= extra;
+          freed -= extra;
+        }
+      }
+      return { months, totalInterest };
+    }
+
+    function renderPro() {
+      const list = document.getElementById("cardsList");
+      list.replaceChildren(...cards.map((c, idx) => {
+        const row = document.createElement("div");
+        row.className = "card-row";
+
+        const makeInput = (key, type, val, ph) => {
+          const inp = document.createElement("input");
+          inp.type = type;
+          inp.value = String(val);
+          inp.placeholder = ph;
+          inp.style.marginBottom = "0";
+          inp.addEventListener("input", () => {
+            cards[idx][key] = key === "name" ? inp.value : (Number(inp.value) || 0);
+            saveCards();
+            updateProMetrics();
+          });
+          return inp;
+        };
+
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "btn btn-ghost";
+        delBtn.textContent = "✕";
+        delBtn.addEventListener("click", () => {
+          if (cards.length > 1) {
+            cards.splice(idx, 1);
+            saveCards();
+            renderPro();
+          }
+        });
+
+        row.append(
+          makeInput("name", "text", c.name, "Card name"),
+          makeInput("balance", "number", c.balance, "Balance $"),
+          makeInput("apr", "number", c.apr, "APR %"),
+          makeInput("min", "number", c.min, "Min $/mo"),
+          delBtn
+        );
+        return row;
+      }));
+      updateProMetrics();
+    }
+
+    function updateProMetrics() {
+      const strategy = document.getElementById("strategy").value;
+      const extraPaycheck = Math.max(0, Number(document.getElementById("proExtraPaycheck").value) || 0);
+      const totalDebt = cards.reduce((s, c) => s + (Number(c.balance) || 0), 0);
+      const ordered = [...cards].sort((a, b) => strategy === "avalanche" ? b.apr - a.apr : a.balance - b.balance);
+      const sim = simulateMultiCard(cards, strategy, (extraPaycheck * 26) / 12);
+
+      document.getElementById("proTotalDebt").textContent = fmtUSD(totalDebt);
+      document.getElementById("proMonths").textContent = `${sim.months} mos`;
+      document.getElementById("proInterest").textContent = fmtUSD(sim.totalInterest);
+      document.getElementById("proOrder").textContent = ordered.map((c) => c.name || "Card").join(" -> ");
+    }
+
+    document.getElementById("addCardBtn").addEventListener("click", () => {
+      cards.push({ name: `Card ${String.fromCharCode(65 + cards.length)}`, balance: 3000, apr: 21, min: 90 });
+      saveCards();
+      renderPro();
+    });
+    document.getElementById("strategy").addEventListener("change", updateProMetrics);
+    document.getElementById("proExtraPaycheck").addEventListener("input", updateProMetrics);
+    ["balance", "apr", "monthly", "extraPaycheck"].forEach((id) =>
+      document.getElementById(id).addEventListener("input", renderFree)
+    );
+
+    renderFree();
+    verifyProSession();
+  </script>
+</body>
+</html>
